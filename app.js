@@ -201,23 +201,36 @@ function vBirthdays() {
   <div class="btns"><button class="btn" data-a="new-bday">أضيفي عيد ميلاد</button></div>`;
 }
 const mark = k => `<svg class="mk" aria-hidden="true" style="color:${(MARKS[k] || MARKS.flower)[1]}"><use href="#mk-${MARKS[k] ? k : 'flower'}"/></svg>`;
+const flow = f => `<svg class="mk fl" aria-hidden="true"><use href="#mk-${f ? 'fast' : 'start'}"/></svg>`;
+const hd = s => { const h = C.hijri(s); return `${ar(h.d)} ${HMON[h.m - 1]} ${ar(h.y)}`; };
+const times = n => plural(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
 function vCalendar() {
+  const per = C.periods(st), here = per.info[day], ramNow = C.hijri(day).m === 9;
   const greg = st.settings.calGreg, mo = C.monthOf(day, greg), h = C.hijri(day), [y, m, d] = day.split('-').map(Number);
   const lead = (C.dow(mo.s) + 1) % 7, cells = Array.from({ length: mo.n }, (_, i) => C.add(mo.s, i)), SAT = [6, 0, 1, 2, 3, 4, 5], last = cells.at(-1);
   const cell = (x, i) => {
     const hx = C.hijri(x), [, gm, gd] = x.split('-').map(Number), mk = st.marks.filter(k => k.date === x), it = C.dayItems(st, x);
     const tones = [...new Set(it.map(k => k.kind))].slice(0, 3).map(k => `<i style="background:${KCOL[k]}"></i>`).join('');
     const chip = greg ? (i === 0 || hx.d === 1) && HMON[hx.m - 1] : (i === 0 || gd === 1) && EMON[gm - 1].slice(0, 3);
-    return `<button data-a="day" data-id="${x}" class="${x === today ? 'now' : ''}" aria-pressed="${x === day}" aria-label="${DAYL[C.dow(x)]} ${hx.d} ${HMON[hx.m - 1]}، ${gd} ${MON[gm - 1]}${it.length || mk.length ? '، فيه مواعيد أو علامات' : ''}"><b>${greg ? gd : ar(hx.d)}</b><span class="dots">${mk.length ? mark(mk[0].icon) : tones}</span><small>${greg ? ar(hx.d) : gd}</small>${chip ? `<em>${chip}</em>` : ''}</button>`;
+    return `<button data-a="day" data-id="${x}" class="${x === today ? 'now' : ''}" aria-pressed="${x === day}" aria-label="${DAYL[C.dow(x)]} ${hx.d} ${HMON[hx.m - 1]}، ${gd} ${MON[gm - 1]}${per.info[x] ? (per.info[x].fast ? '، يوم فطر' : '، بداية الدورة') : ''}${it.length || mk.length ? '، فيه مواعيد أو علامات' : ''}"><b>${greg ? gd : ar(hx.d)}</b><span class="dots">${per.info[x] ? flow(per.info[x].fast) : ''}${mk.length ? mark(mk[0].icon) : tones}</span><small>${greg ? ar(hx.d) : gd}</small>${chip ? `<em>${chip}</em>` : ''}</button>`;
   };
   const items = C.dayItems(st, day), marks = st.marks.filter(k => k.date === day);
   return `<div class="calhead"><div><b>${HMON[h.m - 1]}</b><span>${ar(h.d)}-${ar(h.m)}-${ar(h.y)} هـ</span></div><div dir="ltr"><b>${EMON[m - 1]}</b><span class="n">${d}-${m}-${y}</span></div></div>
   <div class="week"><button class="sq" data-a="month" data-n="-1" aria-label="الشهر اللي قبل">${icon('prev')}</button><div class="seg"><button data-a="cal-mode" data-id="" aria-pressed="${!greg}">هجري</button><button data-a="cal-mode" data-id="1" aria-pressed="${!!greg}">ميلادي</button></div><button class="sq" data-a="month" data-n="1" aria-label="الشهر الجاي">${icon('next')}</button></div>
   <div class="cal"><div class="ch">${SAT.map(i => `<span class="${i === C.dow(today) && today >= mo.s && today <= last ? 'on' : ''}">${DAYL[i]}</span>`).join('')}</div><div class="cg">${'<span></span>'.repeat(lead)}${cells.map(cell).join('')}</div></div>
   <div class="head" style="margin-top:20px"><h2>${day === today ? 'اليوم، ' : ''}${DAYL[C.dow(day)]} ${ar(h.d)} ${HMON[h.m - 1]}</h2>${day !== today ? `<button class="link" data-a="day" data-id="${today}">ارجعي لليوم</button>` : ''}</div>
+  ${here ? `<div class="card rows" style="margin-bottom:12px"><div>${flow(here.fast)}<span class="g">${here.fast ? 'يوم فطرتيه' : 'بداية الدورة'}<small>${here.fast ? `اليوم ${ar(here.n)} من ${ar(here.of)} في رمضان ${ar(here.y)}` : here.gap ? `بعد ${nd(here.gap)} من اللي قبلها` : 'أول تاريخ مسجل'}</small></span><button class="link" data-a="period-del" data-id="${day}">احذفي</button></div></div>` : ''}
   ${marks.length ? `<div class="card rows" style="margin-bottom:12px">${marks.map(k => `<button data-a="edit-marks" data-id="${esc(k.id)}">${mark(k.icon)}<span class="g">${esc(k.note || (MARKS[k.icon] || MARKS.flower)[0])}</span></button>`).join('')}</div>` : ''}
-  ${items.map(slot).join('')}${!items.length && !marks.length ? empty('ما عندك شي في هذا اليوم.') : ''}
-  <div class="btns"><button class="btn" data-a="new-event">موعد</button><button class="btn o" data-a="new-mark">علامة</button><button class="btn o" data-a="new-study" data-date="${day}">مذاكرة</button></div>`;
+  ${items.map(slot).join('')}${!items.length && !marks.length && !here ? empty('ما عندك شي في هذا اليوم.') : ''}
+  <div class="btns"><button class="btn" data-a="new-event">موعد</button><button class="btn o" data-a="new-mark">علامة</button><button class="btn o" data-a="new-study" data-date="${day}">مذاكرة</button></div>
+  <div class="card rows" style="margin-top:16px">${!here && day <= today ? `<button data-a="period-add" data-id="${day}">${flow(ramNow)}<span class="g">${ramNow ? 'سجلي يوم فطر' : 'سجلي بداية الدورة'}<small>ليوم ${hd(day)}، ${fd(day)}</small></span></button>` : ''}<button data-a="period-log"><span class="g">سجل الدورة<small>${per.starts.length ? 'التواريخ والفروق وأيام الفطر في رمضان' : 'ما سجلتي شي للحين'}</small></span>${icon('next')}</button></div>`;
+}
+function periodSheet() {
+  const p = C.periods(st), s = [...p.starts].reverse(), l = s[0];
+  const row = x => `<button data-a="period-go" data-id="${x.date}">${flow(p.info[x.date].fast)}<span class="g">${hd(x.date)}<small>${fd(x.date, 1)} ${x.date.slice(0, 4)}</small></span><span class="v">${x.gap ? `<span class="chip">بعد ${nd(x.gap)}</span>` : ''}</span></button>`;
+  sheet('سجل الدورة', !l ? empty('اختاري اليوم من التقويم واضغطي «سجلي بداية الدورة».') : `<div class="card"><p class="m">آخر مرة</p><b style="font-size:24px;line-height:1.4">${hd(l.date)}</b><p class="m">${fd(l.date, 1)}، ${inDays(l.date)}</p>${p.avg ? `<p style="margin-top:8px">متوسط آخر ${p.count} فروق: ${nd(p.avg)}</p>` : ''}</div>
+  ${Object.keys(p.ram).length ? `<section>${head('أيام فطرك في رمضان')}<div class="card rows">${Object.keys(p.ram).reverse().map(y => `<button data-a="period-go" data-id="${p.ram[y][0]}">${flow(true)}<span class="g">رمضان ${ar(y)}<small>${p.ram[y].map(d => ar(C.hijri(d).d)).join('، ')} رمضان</small></span><b class="v">${times(p.ram[y].length)}</b></button>`).join('')}</div></section>` : ''}
+  <section>${head('كل التواريخ')}<div class="card rows">${s.slice(0, 12).map(row).join('')}</div>${s.length > 12 ? `<details style="border:0"><summary>الأقدم</summary><div class="card rows">${s.slice(12).map(row).join('')}</div></details>` : ''}</section>`);
 }
 function vSchedule() {
   const tabsH = `<h1>الجدول</h1>${tabsHtml('schedule', { cal: 'التقويم', week: 'الأسبوع', bdays: 'أعياد الميلاد' })}`;
@@ -553,12 +566,19 @@ async function exportData() {
 }
 function copySheet(text) { sheet('انسخي النسخة الاحتياطية', `<p class="m">التنزيل ما اشتغل هنا. انسخي النص واحفظيه في الملاحظات أو في ملف.</p><label class="f"><textarea readonly id="bk" dir="ltr">${esc(text)}</textarea></label><div class="btns"><button class="btn" data-a="copy">انسخي</button></div>`); }
 function importSheet() {
-  sheet('استوردي نسخة', `<p>اختاري ملف النسخة (json). ${st ? 'بتحل مكان بياناتك الحالية، وتقدري تتراجعي بعدها على طول.' : ''}</p><label class="f"><span>الملف</span><input type="file" id="file" accept=".json,application/json" style="padding-top:9px"></label><label class="f"><span>أو الصقي النص</span><textarea id="paste" dir="ltr"></textarea></label><p class="err" id="err" role="alert"></p><div class="btns"><button class="btn" data-a="do-import">استوردي</button></div>`);
+  sheet('استوردي نسخة', `<p>اختاري ملف النسخة (json). ${st ? 'النسخة الكاملة تحل مكان بياناتك الحالية، وملف الإضافة يزيد عليها بس. وتقدري تتراجعي بعدها على طول.' : ''}</p><label class="f"><span>الملف</span><input type="file" id="file" accept=".json,application/json" style="padding-top:9px"></label><label class="f"><span>أو الصقي النص</span><textarea id="paste" dir="ltr"></textarea></label><p class="err" id="err" role="alert"></p><div class="btns"><button class="btn" data-a="do-import">استوردي</button></div>`);
 }
 async function doImport() {
   try {
     const f = $('#file').files[0], text = f ? await f.text() : $('#paste').value.trim();
     if (!text) { $('#err').textContent = 'اختاري ملف أو الصقي النص أول.'; return; }
+    const add = JSON.parse(text);
+    if (add?.add === true) {
+      if (!st) st = C.blank(today);
+      const before = JSON.stringify(st), n = C.merge(JSON.parse(before), add); // نتأكد من الملف كامل قبل ما نلمس البيانات
+      if (!n) { close(); toast('هذي البيانات موجودة عندك من قبل.'); return; }
+      C.merge(st, add); close(); tab = 'schedule'; sub.schedule = 'cal'; day = today; save(`انضاف ${n} تاريخ، وبياناتك مثل ما هي`, before); return;
+    }
     const n = C.parse(text, today), prev = st && !st.fresh ? JSON.stringify(st) : null, rev = st?.rev || 0;
     st = n; st.rev = Math.max(rev, st.rev); delete st.fresh;
     close(); theme(); tab = 'today'; save('رجعت بياناتك', prev);
@@ -576,7 +596,8 @@ const A = {
   undo: () => { if (!undo) return; const r = st.rev; st = JSON.parse(undo); st.rev = r; undo = null; theme(); save('رجعناها'); },
   group: d => { groupF = d.id; render(); }, 'new-bday': () => F.bdays(), 'go-week': () => go('schedule', 'week'), 'go-bdays': () => go('schedule', 'bdays'),
   'go-budget': () => go('money', 'budget'), 'go-log': () => go('money', 'log'), 'go-save': () => go('money', 'save'), 'go-subs': () => go('money', 'subs'), 'go-gpa': () => go('university', 'gpa'), 'go-absence': () => go('university', 'absence'), 'go-tasks': () => go('tasks', 'today'), 'go-late': () => go('tasks', 'late'),
-  day: d => { day = d.id; render(); }, week: d => { day = C.add(day, +d.n); render(); }, month: d => { const g = st.settings.calGreg, mo = C.monthOf(day, g), to = +d.n < 0 ? C.monthOf(C.add(mo.s, -1), g) : C.monthOf(C.add(mo.s, mo.n), g); day = today >= to.s && today <= C.add(to.s, to.n - 1) ? today : to.s; render(); }, 'cal-mode': d => change(s => { s.settings.calGreg = !!d.id; }), 'new-mark': () => F.marks(),
+  day: d => { day = d.id; render(); }, week: d => { day = C.add(day, +d.n); render(); }, 'period-add': d => change(s => { s.period.push({ id: 'p' + d.id, date: d.id }); }, 'انسجل', true), 'period-del': d => change(s => { s.period = s.period.filter(x => x.date !== d.id); }, 'انحذف', true), 'period-log': periodSheet, 'period-go': d => { close(); day = d.id; render(); scrollTo(0, 0); },
+  month: d => { const g = st.settings.calGreg, mo = C.monthOf(day, g), to = +d.n < 0 ? C.monthOf(C.add(mo.s, -1), g) : C.monthOf(C.add(mo.s, mo.n), g); day = today >= to.s && today <= C.add(to.s, to.n - 1) ? today : to.s; render(); }, 'cal-mode': d => change(s => { s.settings.calGreg = !!d.id; }), 'new-mark': () => F.marks(),
   preview: () => { preview = !preview; render(); },
   item: d => item(d.src, d.id, d.date),
   task: d => change(s => C.toggleTask(s.tasks.find(t => t.id === d.id), today)),

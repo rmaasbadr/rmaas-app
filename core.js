@@ -184,6 +184,35 @@
   const SIGNS = [[20, 'الدلو'], [19, 'الحوت'], [21, 'الحمل'], [20, 'الثور'], [21, 'الجوزاء'], [21, 'السرطان'], [23, 'الأسد'], [23, 'العذراء'], [23, 'الميزان'], [23, 'العقرب'], [22, 'القوس'], [22, 'الجدي']];
   const sign = (d, m) => d >= SIGNS[m - 1][0] ? SIGNS[m - 1][1] : SIGNS[(m + 10) % 12][1];
 
+  // ---------- الدورة ----------
+  // كل تاريخ خارج رمضان هو بداية دورة، وكل تاريخ في رمضان هو يوم فطر
+  function periods(st) {
+    const dates = [...new Set(st.period.map(x => x.date))].sort(), starts = [], ram = {}, info = {};
+    let runStart = null;
+    for (const d of dates) {
+      const h = hijri(d), fast = h.m === 9;
+      // أيام رمضان المتتالية دورة وحدة، تبدأ من أول يوم فيها
+      if (runStart === null || diff(runStart, d) > 10) {
+        starts.push({ date: d, gap: runStart ? diff(runStart, d) : null }); runStart = d;
+      }
+      if (fast) (ram[h.y] ||= []).push(d);
+      info[d] = { fast, y: h.y, gap: starts.at(-1).date === d ? starts.at(-1).gap : null };
+    }
+    for (const y in ram) ram[y].forEach((d, i) => { info[d].n = i + 1; info[d].of = ram[y].length; });
+    const last = starts.slice(-6).map(x => x.gap).filter(Boolean);
+    return { info, starts, ram, avg: last.length ? Math.round(sum(last, x => x) / last.length) : null, count: last.length };
+  }
+  // ملف إضافة: يزيد على البيانات الموجودة بدون ما يمسح شي
+  function merge(st, o) {
+    let n = 0;
+    for (const k of LISTS) for (const x of Array.isArray(o[k]) ? o[k] : []) {
+      if (!x || typeof x !== 'object' || !x.id || ('date' in x && !/^\d{4}-\d\d-\d\d$/.test(x.date))) throw new Error('bad item');
+      if (st[k].some(y => y.id === x.id || (k === 'period' && y.date === x.date))) continue;
+      st[k].push(x); n++;
+    }
+    return n;
+  }
+
   // ---------- المهام ----------
   function nextDue(due, repeat, today) {
     let d = due || today, i = 0;
@@ -226,7 +255,7 @@
   }
 
   // ---------- البيانات ----------
-  const LISTS = ['courses', 'sched', 'events', 'projects', 'study', 'absences', 'incomes', 'oneoffs', 'fixed', 'expenses', 'goals', 'saveLog', 'subs', 'tasks', 'habits', 'aims', 'bdays', 'marks'];
+  const LISTS = ['courses', 'sched', 'events', 'projects', 'study', 'absences', 'incomes', 'oneoffs', 'fixed', 'expenses', 'goals', 'saveLog', 'subs', 'tasks', 'habits', 'aims', 'bdays', 'marks', 'period'];
   function blank(today) {
     const st = { v: 1, rev: 0, name: '', settings: { theme: 'light', mode: 'auto', termName: '', termStart: '', termEnd: '', weeks: null, absLimit: null, gpaTarget: null, gradHours: null, sleepTerm: ['', ''], sleepBreak: ['', ''], payday: 1, planSave: null, trackStart: today, remind: 5 }, expect: {}, habitLog: {}, catLimits: {}, lastBackup: '' };
     for (const k of LISTS) st[k] = [];
@@ -241,5 +270,5 @@
     return st;
   }
 
-  root.Core = { hijri, monthOf, now, add, diff, dow, weekStart, mins, hhmm, addMonths, POINTS, letter, gpa, official, openTerms, needed, cycle, renewals, nextRenewal, sar, subsTotal, sum, budget, goalSaved, inTerm, dayItems, gaps, absence, nextBirthday, sign, dim, nextDue, toggleTask, doneOn, taskState, progress, streak, blank, parse, LISTS };
+  root.Core = { hijri, monthOf, now, add, diff, dow, weekStart, mins, hhmm, addMonths, POINTS, letter, gpa, official, openTerms, needed, cycle, renewals, nextRenewal, sar, subsTotal, sum, budget, goalSaved, inTerm, dayItems, gaps, absence, periods, merge, nextBirthday, sign, dim, nextDue, toggleTask, doneOn, taskState, progress, streak, blank, parse, LISTS };
 })(globalThis);
