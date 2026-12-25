@@ -174,7 +174,7 @@ function todayRows() {
     + st.habits.map(h => { const on = (st.habitLog[today] || []).includes(h.id); return `<div class="${on ? 'done' : ''}">${tick(on, 'habit', h.id, h.title)}<span class="g"><span>${esc(h.title)}</span><small>عادة</small></span></div>`; }).join('');
 }
 function aims() {
-  const g = C.gpa(st.courses), t = st.settings.gpaTarget, out = [];
+  const g = C.official(st.courses), t = st.settings.gpaTarget, out = [];
   const bar = (a, id, name, s, p) => `<button data-a="${a}" data-id="${esc(id)}"><span class="g">${esc(name)}<small>${s}</small>${p == null ? '' : `<span class="track"><i style="width:${Math.min(100, p)}%"></i></span>`}</span></button>`;
   for (const a of st.aims) out.push(a.gpa ? bar('go-gpa', '', a.title, g.value && t ? `معدلك ${N(g.value)} والهدف ${N(t)}` : 'حددي المعدل المستهدف', g.value && t ? g.value / t * 100 : null) : bar('edit-aims', a.id, a.title, `${esc(a.area)}${a.done ? '، تحقق' : ''}`, +a.pct > 0 ? +a.pct : null));
   for (const x of st.goals) { const v = C.goalSaved(st, x.id); out.push(bar('go-save', '', x.name, x.target ? `${sar(v)} من ${sar(x.target)}` : `فيها ${sar(v)}`, x.target ? v / x.target * 100 : null)); }
@@ -218,7 +218,8 @@ function vUniversity() {
   return `<h1>الجامعة</h1>${tabsHtml('university', { gpa: 'المعدل', absence: 'الغياب', exams: 'الاختبارات والمشاريع', study: 'خطة المذاكرة', courses: 'المواد' })}<section style="margin-top:18px">${v()}</section>`;
 }
 function uGpa() {
-  const cur = C.gpa(st.courses), o = st.settings;
+  const cur = C.official(st.courses), o = st.settings, open = C.openTerms(st.courses);
+  const inC = st.courses.filter(c => c.grade && !c.noGpa && open.has(c.term));
   const nowC = st.courses.filter(c => c.status === 'now' && !c.grade && !c.noGpa), nextC = st.courses.filter(c => c.status === 'next' && !c.grade && !c.noGpa);
   const exp = Object.fromEntries(Object.entries(st.expect).filter(([k, g]) => g && course(k) && !course(k).grade && course(k).status !== 'done'));
   const pr = C.gpa(st.courses, exp), chosen = pr.hours > cur.hours;
@@ -227,13 +228,13 @@ function uGpa() {
   if (cur.value == null && !activeCourses().length) return empty('أضيفي موادك وساعاتها، وبعدها نحسب معدلك.', 'new-course', 'أضيفي مادة');
   const lo = Math.max(0, Math.min(3.5, Math.floor((Math.min(cur.value ?? 5, pr.value ?? 5) - .2) * 2) / 2)), x = v => Math.max(0, Math.min(100, (v - lo) / (5 - lo) * 100));
   const row = c => `<div><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small>${plural(+c.hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}</small></span><select class="grade" data-c="expect" data-id="${esc(c.id)}" aria-label="الدرجة المتوقعة في ${esc(c.name)}"><option value="">--</option>${opt(Object.fromEntries(Object.keys(C.POINTS).map(k => [k, k])), st.expect[c.id])}</select></div>`;
-  return `<div class="card"><div class="gpa"><div><p class="m">${chosen ? 'معدلك المتوقع' : 'معدلك التراكمي'}</p><div class="n" id="gpa-now">${pr.value == null ? '--' : pr.value.toFixed(2)}</div></div><p class="m" style="text-align:end">${chosen ? `الحالي ${N(cur.value)}` : ''}${chosen ? '<br>' : ''}${pr.hours} ساعة محسوبة</p></div>
+  return `<div class="card"><div class="gpa"><div><p class="m">معدلك التراكمي</p><div class="n" id="gpa-now">${cur.value == null ? '--' : cur.value.toFixed(2)}</div><p class="m">${cur.hours} ساعة</p></div>${chosen ? `<div style="text-align:end"><p class="m">المتوقع</p><b class="n" id="gpa-exp" style="font-size:30px;line-height:1.2;color:var(--brown)">${pr.value.toFixed(2)}</b><p class="m">${pr.hours} ساعة</p></div>` : ''}</div>
   <div class="scale" role="img" aria-label="المعدل ${num(pr.value)}${o.gpaTarget ? ' والهدف ' + o.gpaTarget : ''}"><u style="width:${x(cur.value || 0)}%"></u>${o.gpaTarget ? `<i class="t" style="inset-inline-start:${x(o.gpaTarget)}%"></i><span style="inset-inline-start:${x(o.gpaTarget)}%">هدفك ${num(o.gpaTarget)}</span>` : ''}${chosen ? `<i class="p" style="inset-inline-start:${x(pr.value)}%"></i>` : ''}<i style="inset-inline-start:${x(cur.value || 0)}%"></i></div>
   <p>${!o.gpaTarget ? 'حددي معدلك المستهدف عشان نحسب لك الطريق.' : (chosen ? pr : cur).value >= o.gpaTarget ? `وصلتي هدفك ${num(o.gpaTarget)}.` : need ? (need.avg > 5 ? `حتى A+ في كل الساعات الباقية ما توصل ${num(o.gpaTarget)}.` : `عشان تتخرجي بـ ${num(o.gpaTarget)} تحتاجي متوسط <b>${N(need.avg)}</b> في الـ ${need.left} ساعة الباقية.`) : ''} ${nowC.length && best.value < o.gpaTarget ? `أعلى معدل ممكن بنهاية هالترم ${N(best.value)}.` : ''}</p>
   <button class="link" data-a="set-gpa" style="padding:0">عدّلي الهدف وساعات الخطة</button></div>
-  ${nowC.length ? `<section>${head('درجاتك المتوقعة هالترم')}<div class="card rows">${nowC.map(row).join('')}</div></section>` : ''}
+  ${nowC.length ? `<section>${head('درجاتك المتوقعة هالترم')}<div class="card rows">${inC.map(c => `<div><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small>نزلت، وتدخل في التراكمي لما تكتمل درجات الترم</small></span><b class="n ltr" style="width:84px;text-align:center;flex:none">${esc(c.grade)}</b></div>`).join('')}${nowC.map(row).join('')}</div></section>` : ''}
   ${nextC.length ? `<section>${head('الترم الجاي')}<div class="card rows">${nextC.map(row).join('')}</div></section>` : ''}
-  ${chosen ? '<div class="btns"><button class="btn o" data-a="clear-expect">امسحي التوقعات</button></div>' : ''}
+  ${Object.keys(exp).length ? '<div class="btns"><button class="btn o" data-a="clear-expect">امسحي التوقعات</button></div>' : ''}
   <p class="m" style="margin-top:16px">الحساب من 5، وهو تقديري. المعتمد هو سجلك في الجامعة. لما تنزل الدرجة سجليها في المادة نفسها من تبويب المواد.</p>`;
 }
 function uCourses() {
@@ -241,7 +242,7 @@ function uCourses() {
   for (const c of st.courses) (groups[c.term || 'بدون ترم'] ||= []).push(c);
   const name = t => { const m = /^(\d{4})-(\d)$/.exec(t); return m ? `الفصل ${{ 1: 'الأول', 2: 'الثاني', 3: 'الصيفي' }[m[2]] || m[2]} ${m[1]}` : t; };
   const keys = Object.keys(groups).sort((a, b) => /^\d/.test(b) - /^\d/.test(a) || b.localeCompare(a));
-  return `${keys.length ? `<div class="card" style="padding-block:4px">${keys.map((k, i) => { const g = C.gpa(groups[k]), live = groups[k].some(c => c.status !== 'done'); return `<details ${live ? 'open' : ''}${i ? '' : ' style="border:0"'}><summary><span>${esc(name(k))}</span><span class="m">${g.value != null ? 'معدله ' + N(g.value) : ''}</span></summary><div class="rows">${groups[k].map(c => `<button data-a="course" data-id="${esc(c.id)}"><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small><span class="ltr">${esc(c.code)}</span>، ${plural(+c.hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}</small></span><span class="v">${c.grade ? `<span class="n ltr">${esc(c.grade)}</span>${c.mark ? `<br><small>${num(c.mark)}</small>` : ''}` : `<small>${c.noGpa ? 'خارج المعدل' : c.status === 'next' ? 'جاية' : 'بانتظار الدرجة'}</small>`}</span></button>`).join('')}</div></details>`; }).join('')}</div>` : empty('ما أضفتي مواد للحين.')}
+  return `${keys.length ? `<div class="card" style="padding-block:4px">${keys.map((k, i) => { const g = C.gpa(groups[k]), live = groups[k].some(c => c.status !== 'done'); return `<details ${live ? 'open' : ''}${i ? '' : ' style="border:0"'}><summary><span>${esc(name(k))}</span><span class="m">${g.value != null && !C.openTerms(st.courses).has(k) ? 'معدله ' + N(g.value) : ''}</span></summary><div class="rows">${groups[k].map(c => `<button data-a="course" data-id="${esc(c.id)}"><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small><span class="ltr">${esc(c.code)}</span>، ${plural(+c.hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}</small></span><span class="v">${c.grade ? `<span class="n ltr">${esc(c.grade)}</span>${c.mark ? `<br><small>${num(c.mark)}</small>` : ''}` : `<small>${c.noGpa ? 'خارج المعدل' : c.status === 'next' ? 'جاية' : 'بانتظار الدرجة'}</small>`}</span></button>`).join('')}</div></details>`; }).join('')}</div>` : empty('ما أضفتي مواد للحين.')}
   <div class="btns"><button class="btn" data-a="new-course">أضيفي مادة</button></div>`;
 }
 function uAbsence() {

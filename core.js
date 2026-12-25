@@ -38,6 +38,9 @@
     }
     return { hours: h, points: p, value: h ? p / h : null };
   }
+  // المعدل المعتمد: درجات الترم ما تدخل فيه إلا لما تنزل كل درجات نفس الترم
+  const openTerms = courses => new Set(courses.filter(c => c.term && !c.noGpa && !c.grade && c.status !== 'done').map(c => c.term));
+  function official(courses) { const o = openTerms(courses); return gpa(courses.filter(c => !o.has(c.term))); }
   // متوسط النقاط المطلوب في الساعات الباقية للوصول للهدف
   function needed(cur, target, totalHours) {
     const left = totalHours - cur.hours;
@@ -225,5 +228,5 @@
     return st;
   }
 
-  root.Core = { now, add, diff, dow, weekStart, mins, hhmm, addMonths, POINTS, letter, gpa, needed, cycle, renewals, nextRenewal, sar, subsTotal, sum, budget, goalSaved, inTerm, dayItems, gaps, absence, nextBirthday, sign, dim, nextDue, toggleTask, doneOn, taskState, progress, streak, blank, parse, LISTS };
+  root.Core = { now, add, diff, dow, weekStart, mins, hhmm, addMonths, POINTS, letter, gpa, official, openTerms, needed, cycle, renewals, nextRenewal, sar, subsTotal, sum, budget, goalSaved, inTerm, dayItems, gaps, absence, nextBirthday, sign, dim, nextDue, toggleTask, doneOn, taskState, progress, streak, blank, parse, LISTS };
 })(globalThis);
