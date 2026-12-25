@@ -117,8 +117,9 @@ function upcoming() {
 }
 const pct = p => p.steps?.length ? Math.round(p.steps.filter(s => s.done).length / p.steps.length * 100) : p.done ? 100 : 0;
 function alerts() {
-  const a = [], b = C.budget(st, today);
-  if (st.incomes.length && b.spent > b.total) a.push(['bad', `تجاوزتي ميزانية الشهر بـ ${num(b.spent - b.total)} ريال`, 'go-budget']);
+  const a = [], b = C.budget(st, today), w = waiting(b);
+  if (w) { /* الحدود تبدأ مع أول مكافأة */ }
+  else if (st.incomes.length && b.spent > b.total) a.push(['bad', `تجاوزتي ميزانية الشهر بـ ${num(b.spent - b.total)} ريال`, 'go-budget']);
   else if (b.todayLeft < 0) a.push(['bad', `صرفتي اليوم ${num(-b.todayLeft)} ريال فوق حدك`, 'go-log']);
   for (const [k, lim] of Object.entries(st.catLimits)) if (lim > 0 && (b.cats[k] || 0) > lim) a.push(['bad', `${CATS[k]?.[0] || k}: تجاوزتي حد الشهر بـ ${num(b.cats[k] - lim)} ريال`, 'go-budget']);
   for (const s of st.subs) { const d = C.nextRenewal(s, today); if (d && C.diff(today, d) <= st.settings.remind) a.push(['', `${s.name} يتجدد ${inDays(d)} بـ ${num(s.cost)} ${CUR[s.currency]?.[0] || ''}`, 'go-subs']); }
@@ -129,13 +130,19 @@ function alerts() {
   return a;
 }
 
+// قبل أول مكافأة بعد بداية التسجيل ما نحسب حد يومي، نعرض المكافأة الجاية نفسها
+function waiting(b) {
+  if (!b.partial || !st.incomes.length) return null;
+  const date = C.add(b.e, 1);
+  return { date, limit: C.budget(st, date).todayLimit, name: st.incomes.length === 1 ? st.incomes[0].name : 'دخلك' };
+}
 // ---------- اليوم ----------
 function vToday() {
-  const h = +C.now().time.slice(0, 2), b = C.budget(st, today), cd = countdowns(), p = C.progress(st, today);
+  const h = +C.now().time.slice(0, 2), b = C.budget(st, today), cd = countdowns(), p = C.progress(st, today), w = waiting(b);
   const last = cd.filter(x => C.diff(today, x.date) <= 34).at(-1), span = last ? C.diff(today, last.date) : 0;
   const marks = new Set(cd.map(x => x.date));
   const hijri = (() => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' }).format(new Date()); } catch { return ''; } })();
-  const left = b.total > 0 ? Math.max(0, Math.min(1, b.left / b.total)) : 0, R = 48, L = 2 * Math.PI * R;
+  const left = w ? 1 : b.total > 0 ? Math.max(0, Math.min(1, b.left / b.total)) : 0, R = 48, L = 2 * Math.PI * R;
   const items = C.dayItems(st, today), up = upcoming(), al = alerts();
   return `<p class="m">${fd(today, 1)}${hijri ? '، ' + esc(hijri) : ''}</p>
   <h1>${h >= 4 && h < 12 ? 'صباح الخير' : 'مساء الخير'}${st.name ? ' يا ' + esc(st.name) : ''}</h1>
@@ -145,9 +152,8 @@ function vToday() {
 
   <div class="spend">
     <div class="r"><div><p>صرفتي اليوم</p><div class="big n">${num(b.todaySpent)}<small>ريال</small></div>
-    <p>${st.incomes.length ? (b.todayLeft >= 0 ? `باقي لك ${N(b.todayLeft, 0)} من ${N(b.todayLimit, 0)} اليوم` : `فوق حد اليوم بـ ${N(-b.todayLeft, 0)}`) : 'أضيفي دخلك عشان نحسب حدك'}</p></div>
-    <div class="ring" role="img" aria-label="باقي ${Math.round(left * 100)} بالمية من ميزانية الشهر"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${R}" stroke="var(--deepline)"/>${left > 0 ? `<circle cx="56" cy="56" r="${R}" stroke="#C9A889" stroke-dasharray="${left * L} ${L}"/>` : ''}</svg><div><b class="n">${num(b.left, 0)}</b><small>باقي للشهر</small></div></div></div>
-    ${b.partial && st.incomes.length ? `<small>محسوبة من يوم بدأتِ، والدورة الكاملة من ${fd(C.add(b.e, 1))}.</small>` : ''}
+    <p>${w ? `${esc(w.name)} ${inDays(w.date)}، وبعدها حدك حوالي ${N(w.limit, 0)} في اليوم` : st.incomes.length ? (b.todayLeft >= 0 ? `باقي لك ${N(b.todayLeft, 0)} من ${N(b.todayLimit, 0)} اليوم` : `فوق حد اليوم بـ ${N(-b.todayLeft, 0)}`) : 'أضيفي دخلك عشان نحسب حدك'}</p></div>
+    <div class="ring" role="img" aria-label="${w ? `${num(b.income)} ريال تنزل ${inDays(w.date)}` : `باقي ${Math.round(left * 100)} بالمية من ميزانية الشهر`}"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${R}" stroke="var(--deepline)"/>${left > 0 ? `<circle cx="56" cy="56" r="${R}" stroke="#C9A889" stroke-dasharray="${left * L} ${L}"/>` : ''}</svg><div><b class="n">${num(w ? b.income : b.left, 0)}</b><small>${w ? 'تنزل ' + inDays(w.date) : `باقي من ${num(b.total, 0)}`}</small></div></div></div>
     <form class="quick" id="quick"><input id="q-amount" inputmode="decimal" placeholder="المبلغ" aria-label="المبلغ بالريال" autocomplete="off"><input id="q-title" placeholder="على إيش؟" aria-label="وصف المصروف" autocomplete="off"><button class="btn">سجّلي</button><select id="q-cat" aria-label="تصنيف المصروف">${Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></form>
   </div>
 
@@ -268,11 +274,11 @@ function vMoney() {
   return `<h1>المالية</h1>${tabsHtml('money', { budget: 'الميزانية', log: 'المصروفات', save: 'الحصالة', subs: 'الاشتراكات' })}<section style="margin-top:18px">${v()}</section>`;
 }
 function mBudget() {
-  const b = C.budget(st, today), parts = [['مصاريف ثابتة', b.fixed, '#6B6FA8'], ['اشتراكات من الدخل', b.subs, '#4F7F78'], ['توفير', b.saving, '#B98A2E'], ['لمصروفك اليومي', Math.max(0, b.net), '#8B6F52']].filter(x => x[1] > 0), tot = C.sum(parts, x => x[1]);
+  const b = C.budget(st, today), w = waiting(b), parts = [['مصاريف ثابتة', b.fixed, '#6B6FA8'], ['اشتراكات من الدخل', b.subs, '#4F7F78'], ['توفير', b.saving, '#B98A2E'], ['لمصروفك اليومي', Math.max(0, b.net), '#8B6F52']].filter(x => x[1] > 0), tot = C.sum(parts, x => x[1]);
   const line = (t, s, l) => `<div class="kv" style="display:block"><div class="kv" style="padding:0"><span>${t}</span><span>${N(s, 0)} من ${N(l, 0)}</span></div><div class="track${s > l ? ' bad' : ''}"><i style="width:${l > 0 ? Math.min(100, s / l * 100) : s > 0 ? 100 : 0}%"></i></div></div>`;
-  return `<div class="card"><p class="m">باقي لك إلى ${fd(b.e, 1)}</p><div class="n" style="font-size:44px;line-height:1.25;${b.left < 0 ? 'color:var(--bad)' : ''}">${num(b.left)} <span style="font-size:17px">ريال</span></div>
-  ${b.partial && st.incomes.length ? `<p class="m">دورتك الحالية محسوبة من ${fd(b.ts)} بس، يوم بدأتِ التسجيل.</p>` : ''}
-  ${line('اليوم', b.todaySpent, b.todayLimit)}${line('الأسبوع', b.weekSpent, b.week)}${line(b.partial ? 'الدورة' : 'الشهر', b.spent, b.total)}</div>
+  const big = (v, neg) => `<div class="n" style="font-size:44px;line-height:1.25;${neg ? 'color:var(--bad)' : ''}">${num(v)} <span style="font-size:17px">ريال</span></div>`;
+  return `<div class="card">${w ? `<p class="m">${esc(w.name)}</p>${big(b.income)}<p>تنزل ${inDays(w.date)}، ${fd(w.date, 1)}.</p><p class="m" style="margin-top:6px">بعدها نبدأ نحسب ميزانيتك، وحدك بيكون حوالي ${N(w.limit, 0)} ريال في اليوم.${b.spent ? ` صرفتي للحين ${sar(b.spent)}.` : ''}</p>`
+    : `<p class="m">باقي لك إلى ${fd(b.e, 1)}</p>${big(b.left, b.left < 0)}<p class="m">من دخلك ${N(b.income + b.extra)} ريال${b.income + b.extra - b.total > .5 ? '، بعد الثابت والاشتراكات والتوفير' : ''}</p>${line('اليوم', b.todaySpent, b.todayLimit)}${line('الأسبوع', b.weekSpent, b.week)}${line('الشهر', b.spent, b.total)}`}</div>
   <section>${head('الدخل', 'new-income', 'أضيفي دخل')}<div class="card rows">${st.incomes.map(x => `<button data-a="edit-incomes" data-id="${esc(x.id)}"><span class="g">${esc(x.name)}<small>ينزل يوم ${st.settings.payday}، ${inDays(C.add(b.e, 1))}</small></span><span class="v">${sar(x.amount)}</span></button>`).join('')}
   ${[...st.oneoffs].sort((x, y) => y.date.localeCompare(x.date)).map(x => `<button data-a="edit-oneoffs" data-id="${esc(x.id)}"><span class="g">${esc(x.name)}<small>${x.amount ? fd(x.date) : `حوالي ${fd(x.date)}، سجلي المبلغ لما يوصلك`}</small></span><span class="v">${x.amount ? sar(x.amount) : '<span class="chip">لسه</span>'}</span></button>`).join('')}
   <button data-a="set-money"><span class="g">يوم نزول الدخل والتوفير الشهري<small>يوم ${st.settings.payday}${st.settings.planSave ? `، توفير ${num(st.settings.planSave)} ريال` : '، بدون توفير شهري'}</small></span>${icon('next')}</button></div></section>
@@ -606,5 +612,9 @@ theme();
 if (st) go(location.hash.slice(1) || 'today');
 else if (!window.claude?.use) welcome();
 connect();
-if (!window.claude?.use && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (!window.claude?.use && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  // لما ينزل تحديث نعيد فتح الصفحة مرة وحدة، إلا إذا في نموذج مفتوح
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!$('#sheet').open && !$('#q-amount')?.value) location.reload(); }, { once: true });
+  navigator.serviceWorker.register('sw.js').catch(() => { });
+}
 }
