@@ -14,6 +14,10 @@ const CUR = { SAR: ['ريال', 1], USD: ['دولار', 3.75], AED: ['درهم',
 const DAYS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const DAYL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const HMON = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+const EMON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MARKS = { flower: ['وردة', '#C2527A'], heart: ['قلب', '#B4654A'], star: ['نجمة', '#B98A2E'], moon: ['هلال', '#6B6FA8'], flag: ['علم', '#4F7F78'] };
+const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const TABS = { today: 'اليوم', schedule: 'الجدول', university: 'الجامعة', money: 'المالية', tasks: 'المهام' };
 
 // ---------- التنسيق ----------
@@ -32,7 +36,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const opt = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${esc(k)}"${k === String(v ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
 // ---------- الحفظ ----------
-let st = null, today = C.now().date, tab = 'today', sub = { schedule: 'week', university: 'gpa', money: 'budget', tasks: 'today' };
+let st = null, today = C.now().date, tab = 'today', sub = { schedule: 'cal', university: 'gpa', money: 'budget', tasks: 'today' };
 let day = today, preview = false, search = '', catF = '', undo = null, cloud = null, answered = false, remoteRev = 0, pushT, storeOk = true, dirty = false;
 const local = {
   get(k = KEY) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -196,8 +200,28 @@ function vBirthdays() {
   ${l.length ? `<div class="card rows" style="margin-top:12px">${l.map(({ b, n }) => `<button data-a="edit-bdays" data-id="${esc(b.id)}"><span class="mono" style="background:${b.group === 'الصحبات' ? '#4F7F78' : '#9A5B7C'}" aria-hidden="true">${esc([...b.name][0] || '')}</span><span class="g">${esc(b.name)}<small>${meta(b)}${b.note ? `<br>${esc(b.note)}` : ''}</small></span><span class="v"><span class="chip">${n.exact ? inDays(n.date) : n.expected ? 'متوقع' : MON[b.m - 1]}</span>${n.age ? `<br><small>العمر الجديد ${n.age}</small>` : ''}</span></button>`).join('')}</div>` : empty(groupF === 'الصحبات' ? 'أضيفي ميلاد أول صاحبة، ونذكرك قبله.' : 'ما أضفتي أعياد ميلاد للحين.')}
   <div class="btns"><button class="btn" data-a="new-bday">أضيفي عيد ميلاد</button></div>`;
 }
+const mark = k => `<svg class="mk" aria-hidden="true" style="color:${(MARKS[k] || MARKS.flower)[1]}"><use href="#mk-${MARKS[k] ? k : 'flower'}"/></svg>`;
+function vCalendar() {
+  const greg = st.settings.calGreg, mo = C.monthOf(day, greg), h = C.hijri(day), [y, m, d] = day.split('-').map(Number);
+  const lead = (C.dow(mo.s) + 1) % 7, cells = Array.from({ length: mo.n }, (_, i) => C.add(mo.s, i)), SAT = [6, 0, 1, 2, 3, 4, 5], last = cells.at(-1);
+  const cell = (x, i) => {
+    const hx = C.hijri(x), [, gm, gd] = x.split('-').map(Number), mk = st.marks.filter(k => k.date === x), it = C.dayItems(st, x);
+    const tones = [...new Set(it.map(k => k.kind))].slice(0, 3).map(k => `<i style="background:${KCOL[k]}"></i>`).join('');
+    const chip = greg ? (i === 0 || hx.d === 1) && HMON[hx.m - 1] : (i === 0 || gd === 1) && EMON[gm - 1].slice(0, 3);
+    return `<button data-a="day" data-id="${x}" class="${x === today ? 'now' : ''}" aria-pressed="${x === day}" aria-label="${DAYL[C.dow(x)]} ${hx.d} ${HMON[hx.m - 1]}، ${gd} ${MON[gm - 1]}${it.length || mk.length ? '، فيه مواعيد أو علامات' : ''}"><b>${greg ? gd : ar(hx.d)}</b><span class="dots">${mk.length ? mark(mk[0].icon) : tones}</span><small>${greg ? ar(hx.d) : gd}</small>${chip ? `<em>${chip}</em>` : ''}</button>`;
+  };
+  const items = C.dayItems(st, day), marks = st.marks.filter(k => k.date === day);
+  return `<div class="calhead"><div><b>${HMON[h.m - 1]}</b><span>${ar(h.d)}-${ar(h.m)}-${ar(h.y)} هـ</span></div><div dir="ltr"><b>${EMON[m - 1]}</b><span class="n">${d}-${m}-${y}</span></div></div>
+  <div class="week"><button class="sq" data-a="month" data-n="-1" aria-label="الشهر اللي قبل">${icon('prev')}</button><div class="seg"><button data-a="cal-mode" data-id="" aria-pressed="${!greg}">هجري</button><button data-a="cal-mode" data-id="1" aria-pressed="${!!greg}">ميلادي</button></div><button class="sq" data-a="month" data-n="1" aria-label="الشهر الجاي">${icon('next')}</button></div>
+  <div class="cal"><div class="ch">${SAT.map(i => `<span class="${i === C.dow(today) && today >= mo.s && today <= last ? 'on' : ''}">${DAYL[i]}</span>`).join('')}</div><div class="cg">${'<span></span>'.repeat(lead)}${cells.map(cell).join('')}</div></div>
+  <div class="head" style="margin-top:20px"><h2>${day === today ? 'اليوم، ' : ''}${DAYL[C.dow(day)]} ${ar(h.d)} ${HMON[h.m - 1]}</h2>${day !== today ? `<button class="link" data-a="day" data-id="${today}">ارجعي لليوم</button>` : ''}</div>
+  ${marks.length ? `<div class="card rows" style="margin-bottom:12px">${marks.map(k => `<button data-a="edit-marks" data-id="${esc(k.id)}">${mark(k.icon)}<span class="g">${esc(k.note || (MARKS[k.icon] || MARKS.flower)[0])}</span></button>`).join('')}</div>` : ''}
+  ${items.map(slot).join('')}${!items.length && !marks.length ? empty('ما عندك شي في هذا اليوم.') : ''}
+  <div class="btns"><button class="btn" data-a="new-event">موعد</button><button class="btn o" data-a="new-mark">علامة</button><button class="btn o" data-a="new-study" data-date="${day}">مذاكرة</button></div>`;
+}
 function vSchedule() {
-  const tabsH = `<h1>الجدول</h1>${tabsHtml('schedule', { week: 'الأسبوع', bdays: 'أعياد الميلاد' })}`;
+  const tabsH = `<h1>الجدول</h1>${tabsHtml('schedule', { cal: 'التقويم', week: 'الأسبوع', bdays: 'أعياد الميلاد' })}`;
+  if (sub.schedule === 'cal') return tabsH + vCalendar();
   if (sub.schedule === 'bdays') return tabsH + vBirthdays();
   const ws = C.weekStart(day), term = C.inTerm(st, day), items = C.dayItems(st, day, preview), gs = C.gaps(items);
   const list = [...items.map(x => [x.start || '', slot(x)]), ...gs.map(g => [g.start + '~', `<button class="slot gap" data-a="new-study" data-start="${g.start}" data-date="${day}"><time>${ft(g.start)}</time><span class="b">فراغ ${dur(g.min)}، اضغطي وضيفي مذاكرة</span></button>`])].sort((a, b) => a[0].localeCompare(b[0]));
@@ -381,6 +405,7 @@ function field(f, v) {
   if (f.type === 'select') return w(`<select id="${id}">${opt(f.o, val)}</select>`);
   if (f.type === 'area') return w(`<textarea id="${id}" placeholder="${esc(f.p || '')}">${esc(val)}</textarea>`);
   if (f.type === 'days') return `<fieldset class="f" style="border:0;padding:0;margin:14px 0 0" data-k="${f.k}"><span>${f.t}</span><div class="pick">${DAYS.map((d, i) => `<label><input type="checkbox" name="${id}" value="${i}"${(val || []).includes(i) ? ' checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>`;
+  if (f.type === 'icon') return `<fieldset class="f" style="border:0;padding:0;margin:0" data-k="${f.k}"><span>${f.t}</span><div class="pick">${Object.entries(MARKS).map(([k, x]) => `<label><input type="radio" name="${id}" value="${k}" aria-label="${x[0]}"${k === (val || 'flower') ? ' checked' : ''}><span class="mi">${mark(k)}</span></label>`).join('')}</div></fieldset>`;
   if (f.type === 'color') return `<fieldset class="f" style="border:0;padding:0;margin:14px 0 0" data-k="${f.k}"><span>${f.t}</span><div class="pick">${PAL.map((c, i) => `<label class="c" style="--c:${c}"><input type="radio" name="${id}" value="${c}" aria-label="لون ${i + 1}"${c === col(val) ? ' checked' : ''}><span></span></label>`).join('')}</div></fieldset>`;
   return w(`<input id="${id}" ${f.type === 'num' ? 'inputmode="decimal"' : `type="${f.type || 'text'}"`} value="${esc(val)}" placeholder="${esc(f.p || '')}" autocomplete="off"${f.ltr ? ' dir="ltr"' : ''}>`);
 }
@@ -395,6 +420,7 @@ function form(title, fields, v, done, o = {}) {
       const e = document.getElementById('f-' + f.k), bad = m => { $('#err').textContent = m; e?.focus?.(); return true; };
       if (f.type === 'check') { out[f.k] = e.checked; continue; }
       if (f.type === 'days') { out[f.k] = [...document.querySelectorAll(`[name="f-${f.k}"]:checked`)].map(x => +x.value); if (!out[f.k].length && bad('اختاري يوم واحد على الأقل.')) return; continue; }
+      if (f.type === 'icon') { out[f.k] = document.querySelector(`[name="f-${f.k}"]:checked`)?.value || 'flower'; continue; }
       if (f.type === 'color') { out[f.k] = document.querySelector(`[name="f-${f.k}"]:checked`)?.value || PAL[0]; continue; }
       let x = e.value.trim();
       if (f.req && !x && bad(`«${f.t}» مطلوب.`)) return;
@@ -428,6 +454,7 @@ const F = {
   events: v => crud('events', KINDS[v?.kind] || 'موعد', [{ k: 'title', t: 'العنوان', req: 1 }, { k: 'kind', t: 'النوع', type: 'select', o: { appt: 'موعد', exam: 'اختبار', occasion: 'مناسبة' } }, { k: 'course', t: 'المادة', type: 'select', o: courseOpts() }, { k: 'date', t: 'التاريخ', type: 'date', req: 1 }, [{ k: 'start', t: 'من', type: 'time' }, { k: 'end', t: 'إلى', type: 'time' }], { k: 'place', t: 'المكان أو القاعة' }, { k: 'count', t: 'أظهري له عدّاد في الرئيسية', type: 'check' }], v || { kind: 'appt', date: day }),
   sched: v => crud('sched', 'موعد أسبوعي', [{ k: 'kind', t: 'النوع', type: 'select', o: { lecture: 'محاضرة', study: 'مذاكرة', appt: 'موعد', rest: 'راحة' } }, { k: 'course', t: 'المادة', type: 'select', o: courseOpts() }, { k: 'title', t: 'العنوان', h: 'للمحاضرة يكفي اختيار المادة' }, { k: 'days', t: 'الأيام', type: 'days' }, [{ k: 'start', t: 'من', type: 'time', req: 1 }, { k: 'end', t: 'إلى', type: 'time', req: 1 }], { k: 'place', t: 'القاعة أو المكان' }, { k: 'when', t: 'يظهر في', type: 'select', o: { term: 'أيام الدوام', break: 'الإجازة', always: 'دائمًا' } }], v || { kind: 'lecture', when: 'term', days: [C.dow(day)] }, { check: o => { if (o.kind === 'lecture' && !o.course) return 'اختاري مادة المحاضرة.'; if (!o.course && !o.title) return 'اكتبي عنوان أو اختاري مادة.'; } }),
   study: v => crud('study', 'جلسة مذاكرة', [{ k: 'course', t: 'المادة', type: 'select', o: courseOpts() }, { k: 'title', t: 'إيش بتذاكري؟' }, { k: 'date', t: 'التاريخ', type: 'date', req: 1 }, [{ k: 'start', t: 'من', type: 'time' }, { k: 'end', t: 'إلى', type: 'time' }]], v || { date: today }, { check: o => !o.course && !o.title && 'اختاري مادة أو اكتبي عنوان.', fixed: v?.id ? {} : { done: false } }),
+  marks: v => crud('marks', 'علامة', [{ k: 'icon', t: 'الشكل', type: 'icon' }, { k: 'date', t: 'التاريخ', type: 'date', req: 1 }, { k: 'note', t: 'ملاحظة', h: 'تظهر في التقويم بس، مو في الرئيسية' }], v || { date: day }),
   bdays: v => crud('bdays', 'عيد ميلاد', [{ k: 'name', t: 'الاسم', req: 1 }, { k: 'group', t: 'المجموعة', type: 'select', o: { 'العائلة': 'العائلة', 'الصحبات': 'الصحبات' } }, [{ k: 'd', t: 'اليوم', type: 'num', min: 1, max: 31 }, { k: 'm', t: 'الشهر', type: 'select', o: Object.fromEntries(MON.map((x, i) => [i + 1, x])) }], { k: 'y', t: 'سنة الميلاد', type: 'num', min: 1900, max: 2100, h: 'اختيارية، ونحسب منها العمر والتاريخ الهجري' }, { k: 'note', t: 'أفكار هدايا أو ملاحظة' }], v || { group: groupF || 'الصحبات', m: +today.slice(5, 7) }, { check: o => { o.m = +o.m; if ([o.d, o.y].some(x => x != null && !Number.isInteger(x))) return 'اكتبي اليوم والسنة بأرقام صحيحة.'; if (o.d > C.dim(o.y || 2000, o.m)) return `شهر ${MON[o.m - 1]} ما فيه يوم ${o.d}.`; if (v?.hijri && (o.d !== v.d || o.m !== v.m || o.y !== v.y)) o.hijri = ''; } }),
   incomes: v => crud('incomes', 'دخل شهري', [{ k: 'name', t: 'المصدر', req: 1 }, { k: 'amount', t: 'المبلغ بالريال', type: 'num', req: 1 }], v),
   oneoffs: v => crud('oneoffs', 'دخل لمرة وحدة', [{ k: 'name', t: 'المصدر', req: 1 }, [{ k: 'amount', t: 'المبلغ بالريال', type: 'num' }, { k: 'date', t: 'التاريخ', type: 'date', req: 1 }]], v || { date: today }),
@@ -549,7 +576,8 @@ const A = {
   undo: () => { if (!undo) return; const r = st.rev; st = JSON.parse(undo); st.rev = r; undo = null; theme(); save('رجعناها'); },
   group: d => { groupF = d.id; render(); }, 'new-bday': () => F.bdays(), 'go-week': () => go('schedule', 'week'), 'go-bdays': () => go('schedule', 'bdays'),
   'go-budget': () => go('money', 'budget'), 'go-log': () => go('money', 'log'), 'go-save': () => go('money', 'save'), 'go-subs': () => go('money', 'subs'), 'go-gpa': () => go('university', 'gpa'), 'go-absence': () => go('university', 'absence'), 'go-tasks': () => go('tasks', 'today'), 'go-late': () => go('tasks', 'late'),
-  day: d => { day = d.id; render(); }, week: d => { day = C.add(day, +d.n); render(); }, preview: () => { preview = !preview; render(); },
+  day: d => { day = d.id; render(); }, week: d => { day = C.add(day, +d.n); render(); }, month: d => { const g = st.settings.calGreg, mo = C.monthOf(day, g), to = +d.n < 0 ? C.monthOf(C.add(mo.s, -1), g) : C.monthOf(C.add(mo.s, mo.n), g); day = today >= to.s && today <= C.add(to.s, to.n - 1) ? today : to.s; render(); }, 'cal-mode': d => change(s => { s.settings.calGreg = !!d.id; }), 'new-mark': () => F.marks(),
+  preview: () => { preview = !preview; render(); },
   item: d => item(d.src, d.id, d.date),
   task: d => change(s => C.toggleTask(s.tasks.find(t => t.id === d.id), today)),
   habit: d => change(s => { const l = s.habitLog[today] ||= [], i = l.indexOf(d.id); i < 0 ? l.push(d.id) : l.splice(i, 1); }),

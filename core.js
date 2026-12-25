@@ -25,6 +25,19 @@
     return `${yy}-${pad(mm)}-${pad(Math.min(day || d, dim(yy, mm)))}`;
   }
 
+  // ---------- الهجري (أم القرى) ----------
+  const hf = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }), hc = new Map();
+  function hijri(s) {
+    if (!hc.has(s)) { const p = {}; for (const x of hf.formatToParts(D(s))) p[x.type] = parseInt(x.value, 10); hc.set(s, { d: p.day, m: p.month, y: p.year }); }
+    return hc.get(s);
+  }
+  // بداية ونهاية الشهر اللي فيه التاريخ، هجري أو ميلادي
+  function monthOf(s, greg) {
+    if (greg) { const [y, m] = s.split('-').map(Number); return { s: `${y}-${pad(m)}-01`, n: dim(y, m) }; }
+    const a = add(s, 1 - hijri(s).d);
+    return { s: a, n: hijri(add(a, 29)).d === 1 ? 29 : 30 };
+  }
+
   // ---------- المعدل (من 5) ----------
   const POINTS = { 'A+': 5, 'A': 4.75, 'B+': 4.5, 'B': 4, 'C+': 3.5, 'C': 3, 'D+': 2.5, 'D': 2, 'F': 1 };
   const letter = m => m >= 95 ? 'A+' : m >= 90 ? 'A' : m >= 85 ? 'B+' : m >= 80 ? 'B' : m >= 75 ? 'C+' : m >= 70 ? 'C' : m >= 65 ? 'D+' : m >= 60 ? 'D' : 'F';
@@ -213,7 +226,7 @@
   }
 
   // ---------- البيانات ----------
-  const LISTS = ['courses', 'sched', 'events', 'projects', 'study', 'absences', 'incomes', 'oneoffs', 'fixed', 'expenses', 'goals', 'saveLog', 'subs', 'tasks', 'habits', 'aims', 'bdays'];
+  const LISTS = ['courses', 'sched', 'events', 'projects', 'study', 'absences', 'incomes', 'oneoffs', 'fixed', 'expenses', 'goals', 'saveLog', 'subs', 'tasks', 'habits', 'aims', 'bdays', 'marks'];
   function blank(today) {
     const st = { v: 1, rev: 0, name: '', settings: { theme: 'light', mode: 'auto', termName: '', termStart: '', termEnd: '', weeks: null, absLimit: null, gpaTarget: null, gradHours: null, sleepTerm: ['', ''], sleepBreak: ['', ''], payday: 1, planSave: null, trackStart: today, remind: 5 }, expect: {}, habitLog: {}, catLimits: {}, lastBackup: '' };
     for (const k of LISTS) st[k] = [];
@@ -228,5 +241,5 @@
     return st;
   }
 
-  root.Core = { now, add, diff, dow, weekStart, mins, hhmm, addMonths, POINTS, letter, gpa, official, openTerms, needed, cycle, renewals, nextRenewal, sar, subsTotal, sum, budget, goalSaved, inTerm, dayItems, gaps, absence, nextBirthday, sign, dim, nextDue, toggleTask, doneOn, taskState, progress, streak, blank, parse, LISTS };
+  root.Core = { hijri, monthOf, now, add, diff, dow, weekStart, mins, hhmm, addMonths, POINTS, letter, gpa, official, openTerms, needed, cycle, renewals, nextRenewal, sar, subsTotal, sum, budget, goalSaved, inTerm, dayItems, gaps, absence, nextBirthday, sign, dim, nextDue, toggleTask, doneOn, taskState, progress, streak, blank, parse, LISTS };
 })(globalThis);

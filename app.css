@@ -152,3 +152,21 @@ dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(
 #toast div{pointer-events:auto;background:var(--deep);color:var(--ondeep);border-radius:12px;padding:6px 16px;min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #toast button{font-weight:700;min-height:44px;padding:0 8px;color:#EADBC8}
 @media(max-width:350px){.quick{grid-template-columns:80px 1fr}.quick .btn{grid-column:1/-1;height:46px}h1{font-size:27px}}
+
+/* التقويم الهجري والميلادي */
+.calhead{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:18px}
+.calhead b{display:block;font-size:25px;line-height:1.3}.calhead span{color:var(--brown);font-size:17px;font-weight:500;white-space:nowrap}
+.week{margin-top:10px}
+.seg{display:flex;background:var(--alt);border-radius:8px;padding:3px}.seg button{min-height:40px;padding:0 18px;border-radius:6px;font-size:15px;color:var(--muted)}
+.seg [aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600}
+.cal{margin:8px -12px 0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.ch,.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.ch span{text-align:center;font-size:12.5px;padding:9px 0;color:var(--muted);white-space:nowrap}.ch .on{background:var(--beige);color:var(--ink);font-weight:600}
+.cg>*{height:66px;border-top:1px solid var(--line);position:relative}
+.cg b{position:absolute;top:3px;inset-inline-start:7px;font-size:21px;font-weight:600;line-height:1.4;color:var(--brown)}
+.cg small{position:absolute;bottom:4px;inset-inline-end:7px;font-size:14px;line-height:1.2}
+.cg em{position:absolute;bottom:22px;inset-inline-end:0;font:500 11px/16px 'IBM Plex Sans Arabic',sans-serif;background:var(--ink);color:var(--bg);padding:0 5px;border-start-start-radius:5px;border-end-start-radius:5px;max-width:90%;overflow:hidden;white-space:nowrap}
+.dots{position:absolute;bottom:8px;inset-inline-start:8px;display:flex;gap:3px}.dots i{width:6px;height:6px;border-radius:50%}
+.dots .mk{width:20px;height:20px;margin:0 -3px -4px}
+.cg .now{background:var(--beige)}.cg [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--brown)}
+.pick .mi{padding:0;width:52px;height:52px}.pick input:checked+.mi{background:var(--beige);border:2px solid var(--brown)}.mi .mk{width:28px;height:28px}
