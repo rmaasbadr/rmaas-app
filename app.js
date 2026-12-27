@@ -254,12 +254,15 @@ function vUniversity() {
   const v = { gpa: uGpa, courses: uCourses, absence: uAbsence, exams: uExams, study: uStudy }[sub.university];
   return `<h1>الجامعة</h1>${tabsHtml('university', { gpa: 'المعدل', absence: 'الغياب', exams: 'الاختبارات والمشاريع', study: 'خطة المذاكرة', courses: 'المواد' })}<section style="margin-top:18px">${v()}</section>`;
 }
+let gpaView = 'now';
 function uGpa() {
   const cur = C.official(st.courses), o = st.settings, open = C.openTerms(st.courses);
   const inC = st.courses.filter(c => c.grade && !c.noGpa && open.has(c.term));
   const nowC = st.courses.filter(c => c.status === 'now' && !c.grade && !c.noGpa), nextC = st.courses.filter(c => c.status === 'next' && !c.grade && !c.noGpa);
   const exp = Object.fromEntries(Object.entries(st.expect).filter(([k, g]) => g && course(k) && !course(k).grade && course(k).status !== 'done'));
-  const pr = C.gpa(st.courses, exp), chosen = pr.hours > cur.hours;
+  // كل ترم لحاله: توقعات الترم الجاي ما تدخل في نتيجة هالترم أبدًا
+  const view = !nowC.length ? 'next' : !nextC.length ? 'now' : gpaView, isNow = view === 'now', noNext = st.courses.filter(c => c.status !== 'next');
+  const pr = C.gpa(isNow ? noNext : st.courses, exp), chosen = pr.hours > cur.hours;
   const best = C.gpa(st.courses, Object.fromEntries(nowC.map(c => [c.id, 'A+'])));
   const need = o.gpaTarget && o.gradHours ? C.needed(chosen ? pr : cur, o.gpaTarget, o.gradHours) : null;
   if (cur.value == null && !activeCourses().length) return empty('أضيفي موادك وساعاتها، وبعدها نحسب معدلك.', 'new-course', 'أضيفي مادة');
@@ -272,11 +275,12 @@ function uGpa() {
   const row = c => `<div><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small>${plural(+c.hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}</small></span><select class="grade" data-c="expect" data-id="${esc(c.id)}" aria-label="الدرجة المتوقعة في ${esc(c.name)}"><option value="">--</option>${opt(Object.fromEntries(Object.keys(C.POINTS).map(k => [k, k])), st.expect[c.id])}</select></div>`;
   return `<div class="card"><div class="gpa"><div><p class="m">معدلك التراكمي</p><div class="n" id="gpa-now">${cur.value == null ? '--' : cur.value.toFixed(2)}</div><p class="m">${cur.hours} ساعة</p></div>${chosen ? `<div style="text-align:end"><p class="m">التراكمي المتوقع</p><b class="n" id="gpa-exp" style="font-size:30px;line-height:1.2;color:var(--brown)">${pr.value.toFixed(2)}</b><p class="m">${pr.hours} ساعة</p></div>` : ''}</div>
   <div class="scale" role="img" aria-label="المعدل ${num(pr.value)}${o.gpaTarget ? ' والهدف ' + o.gpaTarget : ''}"><u style="width:${x(cur.value || 0)}%"></u>${o.gpaTarget ? `<i class="t" style="inset-inline-start:${x(o.gpaTarget)}%"></i><span style="inset-inline-start:${x(o.gpaTarget)}%">هدفك ${num(o.gpaTarget)}</span>` : ''}${chosen ? `<i class="p" style="inset-inline-start:${x(pr.value)}%"></i>` : ''}<i style="inset-inline-start:${x(cur.value || 0)}%"></i></div>
-  <p>${!o.gpaTarget ? 'حددي معدلك المستهدف عشان نحسب لك الطريق.' : (chosen ? pr : cur).value >= o.gpaTarget ? `وصلتي هدفك ${num(o.gpaTarget)}.` : need ? (need.avg > 5 ? `حتى A+ في كل الساعات الباقية ما توصل ${num(o.gpaTarget)}.` : `عشان تتخرجي بـ ${num(o.gpaTarget)} تحتاجي متوسط <b>${N(need.avg)}</b> في الـ ${need.left} ساعة الباقية.`) : ''} ${nowC.length && best.value < o.gpaTarget ? `أعلى معدل ممكن بنهاية هالترم ${N(best.value)}.` : ''}</p>
+  <p>${!o.gpaTarget ? 'حددي معدلك المستهدف عشان نحسب لك الطريق.' : (chosen ? pr : cur).value >= o.gpaTarget ? `وصلتي هدفك ${num(o.gpaTarget)}.` : need ? (need.avg > 5 ? `حتى A+ في كل الساعات الباقية ما توصل ${num(o.gpaTarget)}.` : `عشان تتخرجي بـ ${num(o.gpaTarget)} تحتاجي متوسط <b>${N(need.avg)}</b> في الـ ${need.left} ساعة الباقية.`) : ''} ${isNow && nowC.length && best.value < o.gpaTarget ? `أعلى معدل ممكن بنهاية هالترم ${N(best.value)}.` : ''}</p>
   <button class="link" data-a="set-gpa" style="padding:0">عدّلي الهدف وساعات الخطة</button></div>
-  ${nowC.length ? `<section>${head('درجاتك المتوقعة هالترم')}${result('res-now', [...inC, ...nowC], st.courses.filter(c => c.status !== 'next'))}<div class="card rows">${inC.map(c => `<div><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small>نزلت، وتدخل في التراكمي لما تكتمل درجات الترم</small></span><b class="n ltr" style="width:84px;text-align:center;flex:none">${esc(c.grade)}</b></div>`).join('')}${nowC.map(row).join('')}</div></section>` : ''}
-  ${nextC.length ? `<section>${head('الترم الجاي')}${result('res-next', st.courses.filter(c => c.status === 'next' && !c.noGpa), st.courses)}<div class="card rows">${nextC.map(row).join('')}</div></section>` : ''}
-  ${Object.keys(exp).length ? '<div class="btns"><button class="btn o" data-a="clear-expect">امسحي التوقعات</button></div>' : ''}
+  ${nowC.length && nextC.length ? `<div class="seg wide"><button data-a="gpa-view" data-id="now" aria-pressed="${isNow}">هالترم</button><button data-a="gpa-view" data-id="next" aria-pressed="${!isNow}">الترم الجاي</button></div>` : ''}
+  ${isNow && nowC.length ? `<section style="margin-top:16px">${head('درجاتك المتوقعة هالترم')}${result('res-now', [...inC, ...nowC], noNext)}<div class="card rows">${inC.map(c => `<div><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}<small>نزلت، وتدخل في التراكمي لما تكتمل درجات الترم</small></span><b class="n ltr" style="width:84px;text-align:center;flex:none">${esc(c.grade)}</b></div>`).join('')}${nowC.map(row).join('')}</div></section>` : ''}
+  ${!isNow && nextC.length ? `<section style="margin-top:16px">${head('درجاتك المتوقعة الترم الجاي')}${result('res-next', st.courses.filter(c => c.status === 'next' && !c.noGpa), st.courses)}<div class="card rows">${nextC.map(row).join('')}</div>${nowC.length ? '<p class="m" style="margin-top:10px">معدل الترم هنا لمواد الترم الجاي بس. أما التراكمي فيبدأ من توقعاتك لهالترم.</p>' : ''}</section>` : ''}
+  ${(isNow ? nowC : nextC).some(c => exp[c.id]) ? `<div class="btns"><button class="btn o" data-a="clear-expect" data-id="${view}">امسحي توقعات ${isNow ? 'هالترم' : 'الترم الجاي'}</button></div>` : ''}
   <p class="m" style="margin-top:16px">الحساب من 5، وهو تقديري. المعتمد هو سجلك في الجامعة. لما تنزل الدرجة سجليها في المادة نفسها من تبويب المواد.</p>`;
 }
 function uCourses() {
@@ -616,7 +620,7 @@ const A = {
   course: d => courseSheet(d.id), 'new-item': d => itemForm(d.id), 'edit-item': d => itemForm(d.id, d.item),
   'pick-abs': () => { const l = attendCourses(); sheet('غبتي عن أي مادة؟', l.length ? `<div class="card rows">${l.map(c => `<button data-a="new-abs" data-id="${esc(c.id)}"><i class="swatch" style="background:${col(c.color)}"></i><span class="g">${esc(c.name)}</span></button>`).join('')}</div>` : empty('أضيفي محاضرات المادة في الجدول أول.')); },
   'new-abs': d => absForm(d.id, d.date), 'abs-log': d => absLog(d.id), 'del-abs': d => { const c = find('absences', d.id).course; change(s => s.absences = s.absences.filter(x => x.id !== d.id), 'انحذف الغياب', true); absLog(c); },
-  deposit: d => money(d.id), withdraw: d => money(d.id, true), 'clear-expect': () => change(s => s.expect = {}, 'انمسحت التوقعات', true),
+  deposit: d => money(d.id), withdraw: d => money(d.id, true), 'gpa-view': d => { gpaView = d.id; render(); }, 'clear-expect': d => change(s => { for (const c of s.courses) if (c.status === d.id) delete s.expect[c.id]; }, 'انمسحت التوقعات', true),
   'set-name': () => form('الاسم', [{ k: 'name', t: 'إيش نناديك؟', req: 1 }], st, o => { close(); change(s => s.name = o.name, 'انحفظ'); }),
   'set-term': () => setForm('الترم', [{ k: 'mode', t: 'الوضع', type: 'select', o: { auto: 'تلقائي حسب التواريخ', term: 'دوام', break: 'إجازة' } }, { k: 'termName', t: 'اسم الترم' }, [{ k: 'termStart', t: 'البداية', type: 'date' }, { k: 'termEnd', t: 'النهاية', type: 'date' }]], o => o.termStart && o.termEnd && o.termEnd <= o.termStart && 'نهاية الترم لازم تكون بعد بدايته.'),
   'set-sleep': () => { const o = st.settings; form('أوقات النوم', [[{ k: 'a', t: 'الدوام: تنامي', type: 'time' }, { k: 'b', t: 'وتصحي', type: 'time' }], [{ k: 'c', t: 'الإجازة: تنامي', type: 'time' }, { k: 'd', t: 'وتصحي', type: 'time' }]], { a: o.sleepTerm[0], b: o.sleepTerm[1], c: o.sleepBreak[0], d: o.sleepBreak[1] }, v => { close(); change(s => Object.assign(s.settings, { sleepTerm: [v.a, v.b], sleepBreak: [v.c, v.d] }), 'انحفظ'); }); },

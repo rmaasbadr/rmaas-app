@@ -175,3 +175,4 @@ dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(
 /* نتيجة الترم: تبقى ظاهرة فوق وأنتِ تختارين الدرجات */
 .res{position:sticky;top:calc(65px + env(safe-area-inset-top));z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;background:var(--deep);color:var(--ondeep);border-radius:14px;padding:10px 16px 11px;margin-bottom:12px}
 .res small{color:var(--deepmuted);display:block}.res b{font-size:30px;line-height:1.2}.res>small{grid-column:1/-1;margin-top:2px;font-size:13px}
+.seg.wide{margin-top:22px}.seg.wide button{flex:1;min-height:44px}
